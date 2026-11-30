@@ -5,17 +5,17 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "astra-gateway"
 version = "3.3.2"
-description = "Astra Gateway implementation with Agentic Threading and Bot Isolation"
+description = "Turn Feishu into your 24/7 AI Agent Command Center — Multi-Agent Gateway for Claude Code & Antigravity with Native MCP"
 readme = "README.md"
 requires-python = ">=3.9"
-license = {text = "MIT"}
+license = {file = "LICENSE"}
 authors = [
     {name = "Astra Gateway Team", email = "team@astra-gateway.com"}
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
+    "License :: Other/Proprietary License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
@@ -59,9 +59,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/your-org/astra-gateway"
-Documentation = "https://astra-gateway.readthedocs.io"
-Repository = "https://github.com/your-org/astra-gateway"
+Homepage = "https://github.com/lixiaoxuanbao-cell/astra-gateway"
+Documentation = "https://github.com/lixiaoxuanbao-cell/astra-gateway/blob/main/docs/INDEX.md"
+Repository = "https://github.com/lixiaoxuanbao-cell/astra-gateway"
 
 [project.scripts]
 # 主网关服务

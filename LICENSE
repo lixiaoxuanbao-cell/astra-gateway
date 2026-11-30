@@ -1,0 +1,105 @@
+Astra Gateway Non-Commercial Copyleft License v1.0 (NC-Copyleft-1.0)
+=======================================================================
+
+Copyright (c) 2025-2026 Astra Gateway Authors (lixiaoxuanbao-cell)
+All rights reserved.
+
+-----------------------------------------------------------------------
+中文摘要（仅供参考，法律约束以英文正文条款为准）
+-----------------------------------------------------------------------
+本软件采用「非商用强传染源码开放协议（Source-Available Non-Commercial Copyleft License）」发布：
+
+1. 【严禁任何商业用途】
+   仅允许个人学习、学术研究与非商业性个人自用。未经版权方另行签署书面商业授权，
+   严禁将本软件（或其任何修改版、衍生作品）用于任何商业用途，包括但不限于：
+   商业生产环境部署、收费 SaaS/托管服务、商业产品集成、转售或为营利性组织带来直接/间接商业利益。
+2. 【强传染条款（含网络服务传染）】
+   凡是对本软件进行修改、二次开发、分支（Fork）、开发插件或将本软件任何部分与其它代码组合形成的衍生作品，
+   无论是以源码/二进制形式分发，还是通过网络（如 SaaS、API、机器人服务、远程 Agent 托管）向第三方提供访问交互，
+   均必须：
+   (a) 完整保留原始版权声明与本协议文本；
+   (b) 将全部衍生作品的完整对应源代码，在**完全相同的本协议（非商用 + 强传染）**下对外公开披露；
+   (c) 不得移除、弱化或规避本协议中的“非商用”与“强传染”条款。
+3. 【商业授权】
+   如需将本软件用于任何商业场景，请通过 GitHub（lixiaoxuanbao-cell/astra-gateway）联系版权方获取商业许可。
+
+-----------------------------------------------------------------------
+TERMS AND CONDITIONS (Authoritative Legal Text)
+-----------------------------------------------------------------------
+
+1. Definitions.
+   "Software" means the Astra Gateway source code, documentation, scripts,
+   and associated files distributed with this License.
+   "Licensor" means the copyright holder(s) named above.
+   "You" (or "Your") means an individual or legal entity exercising permissions
+   granted by this License.
+   "Derivative Work" means any work based on or incorporating all or any part
+   of the Software, including modifications, forks, translations, plugins,
+   adapters, wrappers, or combined works that link to or depend on the Software.
+   "Commercial Use" means any use intended for or directed toward commercial
+   advantage, monetary compensation, paid services, commercial internal business
+   operations, commercial SaaS or hosted offerings, reselling, or integration
+   into a commercial product or service, whether by an individual or a
+   for-profit entity.
+
+2. Grant of Non-Commercial License.
+   Subject to the strict conditions of this License, Licensor hereby grants
+   You a worldwide, royalty-free, non-exclusive, revocable (upon breach)
+   license to use, copy, modify, and distribute the Software and Derivative
+   Works SOLELY for non-commercial personal use, non-commercial education,
+   or non-commercial academic research.
+
+3. Strict Prohibition on Commercial Use.
+   NO COMMERCIAL USE IS PERMITTED WITHOUT A SEPARATE WRITTEN COMMERCIAL
+   LICENSE FROM LICENSOR.
+   You may NOT use, deploy, host, sublicense, sell, rent, lease, or offer the
+   Software or any Derivative Work for any Commercial Use. Commercial entities
+   and for-profit organizations must obtain explicit written commercial
+   authorization from Licensor prior to any deployment or use beyond
+   preliminary non-commercial evaluation.
+
+4. Strong Viral Copyleft (Share-Alike).
+   If You distribute, publish, share, or otherwise convey the Software or any
+   Derivative Work in source or binary form, You MUST:
+   (a) Keep all original copyright notices, attribution notices, and a complete
+       copy of this License intact in every copy;
+   (b) Clearly document all modifications made to the Software along with the
+       date of each change;
+   (c) License the ENTIRE Derivative Work as a whole under the exact terms of
+       this Astra Gateway Non-Commercial Copyleft License v1.0, and provide
+       recipients with complete corresponding source code at no charge; and
+   (d) NOT impose any additional restrictions, DRM, proprietary terms, or
+       permissive relicensing that remove the Non-Commercial or Copyleft
+       requirements of this License.
+
+5. Network Interaction / Remote Service Copyleft (AGPL-Style Network Clause).
+   Notwithstanding any absence of physical distribution, if You modify the
+   Software or create a Derivative Work and allow third parties to interact
+   with it remotely over a computer network (including, without limitation,
+   as a cloud service, API gateway, hosted bot, or remote agent service),
+   Your modified version or Derivative Work MUST prominently offer all
+   interacting users free, unrestricted access to the complete corresponding
+   source code of the entire Derivative Work under the exact terms of this
+   License via a public network server. Note: Commercial network hosting remains
+   strictly prohibited under Section 3.
+
+6. Termination.
+   Any use, distribution, or network deployment of the Software or Derivative
+   Works in violation of this License (including any Commercial Use without
+   written authorization or failure to disclose source code under Section 4 or
+   Section 5) automatically and immediately terminates all rights granted to
+   You under this License.
+
+7. Disclaimer of Warranty and Limitation of Liability.
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL
+   THE LICENSOR OR AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+   FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE SOFTWARE.
+
+8. Commercial Licensing.
+   For commercial licensing inquiries, enterprise support, or custom OEM
+   agreements, please contact the copyright holder via GitHub:
+   https://github.com/lixiaoxuanbao-cell/astra-gateway
