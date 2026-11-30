@@ -1,0 +1,95 @@
+{
+  "sample_events": [
+    {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hello, how are you?"
+          }
+        ]
+      },
+      "uuid": "user-uuid-1",
+      "timestamp": "2026-04-28T10:00:00Z",
+      "sessionId": "session-1"
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "User is asking how I am doing. I should respond politely."
+          },
+          {
+            "type": "text",
+            "text": "I'm doing well, thank you for asking!"
+          }
+        ]
+      },
+      "uuid": "assistant-uuid-1",
+      "timestamp": "2026-04-28T10:00:05Z",
+      "sessionId": "session-1"
+    },
+    {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Can you help me with Python?"
+          }
+        ]
+      },
+      "uuid": "user-uuid-2",
+      "timestamp": "2026-04-28T10:00:10Z",
+      "sessionId": "session-1"
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "User needs help with Python programming. I should offer assistance."
+          },
+          {
+            "type": "text",
+            "text": "Of course! I'd be happy to help you with Python. What specific topic or problem would you like to work on?"
+          }
+        ]
+      },
+      "uuid": "assistant-uuid-2",
+      "timestamp": "2026-04-28T10:00:15Z",
+      "sessionId": "session-1"
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Here is a code example:"
+          },
+          {
+            "type": "code",
+            "code": "print('Hello, World!')"
+          },
+          {
+            "type": "text",
+            "text": "This will print a greeting."
+          }
+        ]
+      },
+      "uuid": "assistant-uuid-3",
+      "timestamp": "2026-04-28T10:00:20Z",
+      "sessionId": "session-1"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+[flake8]
+max-line-length = 88
+# E501/E203/W503: 交给 black 处理；E402: 入口模块 sys.path 引导需要
+extend-ignore = E203, W503, E501, E402
+exclude = .git,__pycache__,venv,.venv-ci,build,dist,.mypy_cache
+per-file-ignores =
+    # lark_oapi SDK 模型使用星号导入
+    src/services/channels/feishu/converter/creator/*: F403, F405
+    src/services/channels/feishu/converter/uploader/*: F403, F405
+    # 测试中常见保留副作用的赋值
+    tests/*: F841

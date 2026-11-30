@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "feishu-gateway": {
+      "command": "python",
+      "args": [
+        "/path/to/astra-gateway/examples/mcp_client_demo.py"
+      ],
+      "env": {
+        "FEISHU_GATEWAY_API_KEY": "your-api-key-here",
+        "FEISHU_GATEWAY_API_SECRET": "your-api-secret-here",
+        "FEISHU_GATEWAY_BASE_URL": "http://localhost:8000"
+      }
+    }
+  }
+}

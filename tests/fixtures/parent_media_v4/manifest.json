@@ -1,0 +1,37 @@
+{
+  "sourceRepository": "example-org/AIService",
+  "sourceCommit": "bbdf64b613eef9b488036e7c69f8957696997a25",
+  "purpose": "non-production deterministic synthetic contract vectors; no actual model generation",
+  "files": [
+    {
+      "file": "parent.storybook.input.json",
+      "sourcePath": "packages/contracts/fixtures/parent.storybook/1.0/input.json",
+      "sourceBlob": "d472e2ffb7291a8d56a55c96979c42c198fc4533",
+      "sha256": "a6e34fd9bc74b934716ac3764c1521e135ccbebc1b792c0a459abb5a201f3497"
+    },
+    {
+      "file": "parent.storybook.plan.json",
+      "sourcePath": "packages/contracts/fixtures/parent.storybook/1.0/plan.json",
+      "sourceBlob": "b8b1e618fc9ab75acc23a496e5389ed4472da9ff",
+      "sha256": "2af3d6ad4b399783b2fe11094ef124b07bc24eb8f0f60f034ff8450f4ab10bf8"
+    },
+    {
+      "file": "parent.video.input.json",
+      "sourcePath": "packages/contracts/fixtures/parent.video/1.0/input.json",
+      "sourceBlob": "689f029491d8316c8eb4ba8add47826686a9e117",
+      "sha256": "111102c55e58b62ae4373282b74894ecb76739787854957fa47bfb7b0321920f"
+    },
+    {
+      "file": "parent.video.plan.json",
+      "sourcePath": "packages/contracts/fixtures/parent.video/1.0/plan.json",
+      "sourceBlob": "3619b2141e7ff0f37f7494cc1d606577e0c4c1c6",
+      "sha256": "9ab08700c920319111f6c31d75603084cb12e16df8cf5ba8bfbcde9d4626ce9a"
+    },
+    {
+      "file": "parent.answer.output.json",
+      "sourcePath": "packages/contracts/fixtures/parent.answer/1.0/output.json",
+      "sourceBlob": "3d93f5ce55d1e6b9ea30c805f2691ea035281f15",
+      "sha256": "ee0cf0a8f6dcb37bf0527447bd13533bbc976fc0b2afe350d41fda18b325cb83"
+    }
+  ]
+}

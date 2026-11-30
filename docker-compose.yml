@@ -1,0 +1,113 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: astra_gateway_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: astra_gateway
+      POSTGRES_USER: ${DB_USER:-gateway_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-gateway_password}
+    volumes:
+    - postgres_data:/var/lib/postgresql/data
+    - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+    - 5433:5432
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U ${DB_USER:-gateway_user} -d astra_gateway
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  redis:
+    image: redis:7-alpine
+    container_name: astra_gateway_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis_password}
+    volumes:
+    - redis_data:/data
+    ports:
+    - 6380:6379
+    healthcheck:
+      test:
+      - CMD
+      - redis-cli
+      - --raw
+      - incr
+      - ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  websocket_receiver:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: astra_gateway_ws
+    restart: unless-stopped
+    environment: &id001
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      DATABASE_URL: postgresql://${DB_USER:-gateway_user}:${DB_PASSWORD:-gateway_password}@postgres:5432/astra_gateway
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_password}@redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-your-super-secret-jwt-key-change-in-production}
+      API_KEY_SECRET: ${API_KEY_SECRET:?API_KEY_SECRET must be set}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?ADMIN_TOKEN must be set in environment}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      FEISHU_APP_ID: ${FEISHU_APP_ID:-}
+      FEISHU_APP_SECRET: ${FEISHU_APP_SECRET:-}
+      FEISHU_BOT_ID: ${FEISHU_BOT_ID:-}
+      FEISHU_DOC_FOLDER_TOKEN: ${FEISHU_DOC_FOLDER_TOKEN:-}
+      MCP_CLIENT_API_KEY: ${MCP_CLIENT_API_KEY:-}
+      MCP_CLIENT_API_SECRET: ${MCP_CLIENT_API_SECRET:-}
+      PARENT_MEDIA_ADAPTER_SECRET: ${PARENT_MEDIA_ADAPTER_SECRET:-}
+      PARENT_MEDIA_PRINCIPAL: ${PARENT_MEDIA_PRINCIPAL:-aiservice}
+      PARENT_MEDIA_TICKET_CONSUMER_ID: ${PARENT_MEDIA_TICKET_CONSUMER_ID:-antigravity}
+      PARENT_MEDIA_TICKET_BOT_ID: ${PARENT_MEDIA_TICKET_BOT_ID:-ops}
+    volumes: &id002
+    - ./logs:/app/logs
+    - ./config:/app/config
+    - ./data:/app/data
+    depends_on: &id003
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command:
+    - python
+    - scripts/start_websocket_receiver.py
+  # NOTE: Antigravity RPA 必须在宿主机原生运行（依赖 macOS Accessibility / 本地 UI），
+  # 请使用 scripts/start_all.sh 在宿主机上启动。
+  gateway_api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: astra_gateway_app
+    restart: unless-stopped
+    environment: *id001
+    volumes: *id002
+    ports:
+    - 8000:8000
+    depends_on: *id003
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:8000/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    command:
+    - sh
+    - -c
+    - alembic upgrade head && python -m uvicorn src.main:app --host 0.0.0.0 --port
+      8000
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local

@@ -1,0 +1,13 @@
+"""
+RPA 模式回复捕获器（已归档）
+
+归档日期：2026-04-27
+归档原因：被统一回复捕获架构替代
+新架构：src/processors/reply_capture_service.py
+
+保留此文件仅供参考，请勿在新代码中使用。
+"""
+
+# 此文件完整内容已从 src/processors/claude_code/rpa_reply_capture.py 归档
+# 如需查看完整代码，请参考 git 历史：
+#   git log --all --full-history -- src/processors/claude_code/rpa_reply_capture.py

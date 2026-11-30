@@ -1,0 +1,108 @@
+# Prometheus 告警规则
+# 用于 Astra Gateway 新系统监控告警
+
+groups:
+  - name: astra_gateway_alerts
+    interval: 30s
+    rules:
+      # 服务可用性告警
+      - alert: AstraGatewayDown
+        expr: up{job="astra_gateway"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          system: astra_gateway
+        annotations:
+          summary: "Astra Gateway 服务离线"
+          description: "Astra Gateway 服务已离线超过 1 分钟"
+
+      # 高错误率告警
+      - alert: HighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          system: astra_gateway
+        annotations:
+          summary: "高错误率检测"
+          description: "5xx 错误率超过 5%，当前值: {{ $value }}"
+
+      # 响应时间过长
+      - alert: SlowResponseTime
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 1
+        for: 10m
+        labels:
+          severity: warning
+          system: astra_gateway
+        annotations:
+          summary: "响应时间过长"
+          description: "P95 响应时间超过 1 秒，当前值: {{ $value }} 秒"
+
+      # 数据库连接告警
+      - alert: DatabaseConnectionHigh
+        expr: pg_stat_database_numbackends{datname="astra_gateway"} > 80
+        for: 5m
+        labels:
+          severity: warning
+          system: astra_gateway
+        annotations:
+          summary: "数据库连接数过高"
+          description: "PostgreSQL 连接数超过 80，当前值: {{ $value }}"
+
+      # Redis 连接告警
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          system: astra_gateway
+        annotations:
+          summary: "Redis 缓存离线"
+          description: "Redis 缓存服务已离线超过 1 分钟"
+
+      # 消息队列积压
+      - alert: MessageQueueBacklog
+        expr: redis_queue_length{queue="feishu_messages"} > 1000
+        for: 10m
+        labels:
+          severity: warning
+          system: astra_gateway
+        annotations:
+          summary: "消息队列积压"
+          description: "飞书消息队列积压超过 1000 条，当前值: {{ $value }}"
+
+  - name: system_alerts
+    interval: 30s
+    rules:
+      # CPU 使用率告警
+      - alert: HighCPUUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 10m
+        labels:
+          severity: warning
+          system: system
+        annotations:
+          summary: "CPU 使用率过高"
+          description: "节点 CPU 使用率超过 80%，当前值: {{ $value }}%"
+
+      # 内存使用率告警
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+          system: system
+        annotations:
+          summary: "内存使用率过高"
+          description: "节点内存使用率超过 85%，当前值: {{ $value }}%"
+
+      # 磁盘空间告警
+      - alert: LowDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 15
+        for: 10m
+        labels:
+          severity: warning
+          system: system
+        annotations:
+          summary: "磁盘空间不足"
+          description: "根分区可用空间低于 15%，当前值: {{ $value }}%"

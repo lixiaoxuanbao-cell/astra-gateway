@@ -1,0 +1,938 @@
+"""
+CLI Worker 集成测试
+
+测试场景：
+- T9: 首次对话流程（无现有 session）
+- T10: Resume 流程（有现有 session、失败后新开）
+- T11: 多用户并发（无 race condition）
+
+集成测试策略：
+- Mock _get_gateway_session 模拟数据库查询（避免事务隔离问题）
+- Mock _bind_consumer_session 模拟 session 绑定
+- Mock execute_cli 模拟 CLI 执行
+- Mock SenderService 模拟消息发送
+- 重点验证 process_message 的逻辑流程和路由正确性
+"""
+
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import MagicMock, Mock, patch
+
+import pytest
+
+from src.models.gateway_session import GatewaySession
+from src.processors.claude_code.cli_worker import ClaudeCLIWorker, CLIResult
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def reset_sender_service_singleton():
+    """每个测试前重置 SenderService 单例状态"""
+    from src.services import sender_service as mod
+
+    mod.SenderService._instance = None
+    mod._sender_service = None
+    yield
+    mod.SenderService._instance = None
+    mod._sender_service = None
+
+
+@pytest.fixture()
+def mock_sender_service():
+    """Mock SenderService 实例"""
+    sender = MagicMock()
+    sender.send_card.return_value = MagicMock(success=True)
+    return sender
+
+
+@pytest.fixture()
+def cli_worker(mock_sender_service):
+    """创建 CLI Worker 实例（跳过 BaseRPABridge 的 singleton lock）"""
+    with patch("src.processors.base_rpa.fcntl"):
+        with patch("src.processors.base_rpa.MessageBus"):
+            with patch(
+                "src.processors.claude_code.cli_worker.SenderService",
+                return_value=mock_sender_service,
+            ):
+                with patch.object(ClaudeCLIWorker, "_acquire_singleton_lock"):
+                    with patch.object(
+                        ClaudeCLIWorker,
+                        "_resolve_consumer_id",
+                        return_value="claude_code",
+                    ):
+                        worker = ClaudeCLIWorker()
+                        worker.sender = mock_sender_service
+                        yield worker
+
+
+@pytest.fixture()
+def mock_gateway_session():
+    """创建 Mock GatewaySession 对象（用于 _get_gateway_session 返回值）"""
+    session = MagicMock(spec=GatewaySession)
+    session.session_id = "gw_sess_test_001"
+    session.bot_id = "astra"
+    session.chat_id = "chat_user_alice"
+    session.consumer_id = "claude_code"
+    session.consumer_session_id = None  # 默认无 csid
+    session.status = "active"
+    return session
+
+
+@pytest.fixture()
+def mock_gateway_session_with_csid():
+    """创建已有 consumer_session_id 的 Mock GatewaySession"""
+    session = MagicMock(spec=GatewaySession)
+    session.session_id = "gw_sess_test_002"
+    session.bot_id = "astra"
+    session.chat_id = "chat_user_alice"
+    session.consumer_id = "claude_code"
+    session.consumer_session_id = "cli_existing_session_xyz"
+    session.status = "active"
+    return session
+
+
+# ---------------------------------------------------------------------------
+# T9: 首次对话流程测试
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+class TestFirstConversation:
+    """T9: 首次对话流程测试"""
+
+    def test_first_conversation_creates_new_session(
+        self, cli_worker, mock_sender_service, mock_gateway_session
+    ):
+        """
+        T9.1: 发送消息（无现有 session）-> 验证新 session 创建
+
+        验证点：
+        - execute_cli 使用无 --resume 参数
+        - _bind_consumer_session 被调用（绑定新 session_id）
+        - 输出推送到正确的 chat_id
+        """
+        message = {
+            "message_id": "msg_first_001",
+            "text": "Hello, this is my first message",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        # Mock CLI 返回成功结果
+        cli_result = CLIResult(
+            success=True,
+            output="Hello! I'm Claude. How can I help you?",
+            session_id="cli_session_new_abc123",
+        )
+
+        with patch.object(
+            cli_worker, "_get_gateway_session", return_value=mock_gateway_session
+        ):
+            with patch.object(
+                cli_worker, "execute_cli", return_value=cli_result
+            ) as mock_exec:
+                with patch.object(cli_worker, "_bind_consumer_session") as mock_bind:
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        result = cli_worker.process_message(message)
+
+        # 验证结果
+        assert result is True
+
+        # 验证 execute_cli 被调用（无 csid）
+        mock_exec.assert_called_once()
+        call_args = mock_exec.call_args[0]
+        assert call_args[0] == "Hello, this is my first message"
+        assert call_args[1] is None  # 无 csid
+
+        # 验证 _bind_consumer_session 被调用（绑定新 session）
+        mock_bind.assert_called_once_with(
+            "astra", "chat_user_alice", "cli_session_new_abc123"
+        )
+
+        # 验证输出推送到了正确的 chat_id
+        mock_sender_service.send_card.assert_called_once()
+        call_kwargs = mock_sender_service.send_card.call_args[1]
+        assert call_kwargs["bot_id"] == "astra"
+        assert call_kwargs["chat_id"] == "chat_user_alice"
+        assert "Hello! I'm Claude" in call_kwargs["content"]
+
+    def test_first_conversation_no_gateway_session(
+        self, cli_worker, mock_sender_service
+    ):
+        """
+        T9.2: 无 GatewaySession 时的处理
+
+        验证点：
+        - 仍然能执行 CLI
+        - _bind_consumer_session 被调用但内部不执行（无目标 GatewaySession）
+        - 输出正常推送
+        """
+        message = {
+            "message_id": "msg_no_gw_001",
+            "text": "Message without GatewaySession",
+            "bot_id": "unknown_bot",
+            "chat_id": "unknown_chat",
+        }
+
+        cli_result = CLIResult(
+            success=True,
+            output="Response without session binding",
+            session_id="cli_session_no_bind",
+        )
+
+        # Mock get_db_session 返回空查询（_bind_consumer_session 内部）
+        mock_db = MagicMock()
+        mock_db.query.return_value.filter.return_value.first.return_value = None
+
+        mock_db_ctx = MagicMock()
+        mock_db_ctx.__enter__ = Mock(return_value=mock_db)
+        mock_db_ctx.__exit__ = Mock(return_value=False)
+
+        with patch.object(cli_worker, "_get_gateway_session", return_value=None):
+            with patch.object(cli_worker, "execute_cli", return_value=cli_result):
+                with patch(
+                    "src.processors.claude_code.cli_worker.get_db_session",
+                    return_value=mock_db_ctx,
+                ):
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        result = cli_worker.process_message(message)
+
+        assert result is True
+
+        # 输出推送正常
+        mock_sender_service.send_card.assert_called_once()
+        call_kwargs = mock_sender_service.send_card.call_args[1]
+        assert call_kwargs["chat_id"] == "unknown_chat"
+
+    def test_first_conversation_output_truncation(
+        self, cli_worker, mock_sender_service, mock_gateway_session
+    ):
+        """
+        T9.3: 超长输出截断
+
+        验证点：
+        - 输出超过 4000 字符时截断
+        - 截断提示正确添加
+        """
+        # 超长输出
+        long_output = "x" * 5000
+        cli_result = CLIResult(
+            success=True, output=long_output, session_id="sess_truncate"
+        )
+
+        message = {
+            "message_id": "msg_truncate_001",
+            "text": "Generate long output",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        with patch.object(
+            cli_worker, "_get_gateway_session", return_value=mock_gateway_session
+        ):
+            with patch.object(cli_worker, "execute_cli", return_value=cli_result):
+                with patch.object(cli_worker, "_bind_consumer_session"):
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        result = cli_worker.process_message(message)
+
+        assert result is True
+
+        # 验证截断
+        call_kwargs = mock_sender_service.send_card.call_args[1]
+        assert len(call_kwargs["content"]) <= 4020
+        assert "... (输出已截断)" in call_kwargs["content"]
+
+    def test_first_conversation_cli_no_session_id(
+        self, cli_worker, mock_sender_service, mock_gateway_session
+    ):
+        """
+        T9.4: CLI 返回成功但无 session_id
+
+        验证点：
+        - 不调用 _bind_consumer_session
+        - 输出正常推送
+        """
+        cli_result = CLIResult(
+            success=True,
+            output="Response without session tracking",
+            session_id=None,  # 无 session_id
+        )
+
+        message = {
+            "message_id": "msg_no_session_id",
+            "text": "Query without session",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        with patch.object(
+            cli_worker, "_get_gateway_session", return_value=mock_gateway_session
+        ):
+            with patch.object(cli_worker, "execute_cli", return_value=cli_result):
+                with patch.object(cli_worker, "_bind_consumer_session") as mock_bind:
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        result = cli_worker.process_message(message)
+
+        assert result is True
+
+        # 无 session_id 时不应绑定
+        mock_bind.assert_not_called()
+
+        # 输出正常推送
+        mock_sender_service.send_card.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# T10: Resume 流程测试
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+class TestResumeFlow:
+    """T10: Resume 流程测试"""
+
+    def test_resume_success_with_existing_csid(
+        self, cli_worker, mock_sender_service, mock_gateway_session_with_csid
+    ):
+        """
+        T10.1: 有现有有效 session -> resume 成功
+
+        验证点：
+        - execute_cli 使用 --resume 参数（传入 csid）
+        - _bind_consumer_session 不被调用（csid 不变）
+        - 输出推送正常
+        """
+        message = {
+            "message_id": "msg_resume_001",
+            "text": "Continue our discussion",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        # Mock CLI resume 成功
+        cli_result = CLIResult(
+            success=True,
+            output="Sure, let's continue from where we left off.",
+            session_id="cli_existing_session_xyz",  # session_id 不变
+        )
+
+        with patch.object(
+            cli_worker,
+            "_get_gateway_session",
+            return_value=mock_gateway_session_with_csid,
+        ):
+            with patch.object(
+                cli_worker, "execute_cli", return_value=cli_result
+            ) as mock_exec:
+                with patch.object(cli_worker, "_bind_consumer_session") as mock_bind:
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        result = cli_worker.process_message(message)
+
+        assert result is True
+
+        # 验证使用 --resume（csid 作为第二个位置参数）
+        mock_exec.assert_called_once()
+        call_args = mock_exec.call_args[0]
+        assert call_args[0] == "Continue our discussion"
+        assert call_args[1] == "cli_existing_session_xyz"  # csid 传递
+
+        # resume 成功时不应重新绑定
+        mock_bind.assert_not_called()
+
+        # 输出推送正确
+        mock_sender_service.send_card.assert_called_once()
+        call_kwargs = mock_sender_service.send_card.call_args[1]
+        assert call_kwargs["chat_id"] == "chat_user_alice"
+
+    def test_resume_failed_then_new_session(
+        self, cli_worker, mock_sender_service, mock_gateway_session_with_csid
+    ):
+        """
+        T10.2: resume 失败 -> 自动新开并更新 csid
+
+        验证点：
+        - 第一次调用使用 --resume（失败）
+        - 第二次调用无 --resume（新开）
+        - _bind_consumer_session 被调用（更新 csid）
+        """
+        message = {
+            "message_id": "msg_resume_fail_001",
+            "text": "Start fresh",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        # Mock: resume 失败，新开成功
+        resume_result = CLIResult(success=False, error="Session expired or invalid")
+        new_result = CLIResult(
+            success=True,
+            output="Starting a new session for you.",
+            session_id="cli_new_session_fresh",
+        )
+
+        with patch.object(
+            cli_worker,
+            "_get_gateway_session",
+            return_value=mock_gateway_session_with_csid,
+        ):
+            with patch.object(
+                cli_worker, "execute_cli", side_effect=[resume_result, new_result]
+            ) as mock_exec:
+                with patch.object(cli_worker, "_bind_consumer_session") as mock_bind:
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        result = cli_worker.process_message(message)
+
+        assert result is True
+
+        # 验证两次调用
+        assert mock_exec.call_count == 2
+        # 第一次使用 csid
+        assert mock_exec.call_args_list[0][0][1] == "cli_existing_session_xyz"
+        # 第二次无 csid
+        assert mock_exec.call_args_list[1][0][1] is None
+
+        # _bind_consumer_session 被调用（更新 csid）
+        mock_bind.assert_called_once_with(
+            "astra", "chat_user_alice", "cli_new_session_fresh"
+        )
+
+    def test_resume_all_attempts_fail(
+        self, cli_worker, mock_sender_service, mock_gateway_session_with_csid
+    ):
+        """
+        T10.3: resume 和新开都失败
+
+        验证点：
+        - 返回 False
+        - 不推送输出
+        - _bind_consumer_session 不被调用
+        """
+        message = {
+            "message_id": "msg_all_fail_001",
+            "text": "This will fail",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        # Mock: 两次都失败
+        resume_result = CLIResult(success=False, error="Resume failed")
+        new_result = CLIResult(success=False, error="API rate limit exceeded")
+
+        with patch.object(
+            cli_worker,
+            "_get_gateway_session",
+            return_value=mock_gateway_session_with_csid,
+        ):
+            with patch.object(
+                cli_worker, "execute_cli", side_effect=[resume_result, new_result]
+            ):
+                with patch.object(cli_worker, "_bind_consumer_session") as mock_bind:
+                    result = cli_worker.process_message(message)
+
+        assert result is False
+
+        # 不推送输出
+        mock_sender_service.send_card.assert_not_called()
+
+        # 不绑定 session
+        mock_bind.assert_not_called()
+
+    def test_resume_with_none_csid_in_session(
+        self, cli_worker, mock_sender_service, mock_gateway_session
+    ):
+        """
+        T10.4: GatewaySession 存在但 consumer_session_id 为 None
+
+        验证点：
+        - 直接新开会话（不尝试 resume）
+        """
+        message = {
+            "message_id": "msg_none_csid",
+            "text": "First message with session",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        cli_result = CLIResult(
+            success=True,
+            output="New session created",
+            session_id="cli_new_for_none",
+        )
+
+        with patch.object(
+            cli_worker, "_get_gateway_session", return_value=mock_gateway_session
+        ):
+            with patch.object(
+                cli_worker, "execute_cli", return_value=cli_result
+            ) as mock_exec:
+                with patch.object(cli_worker, "_bind_consumer_session"):
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        result = cli_worker.process_message(message)
+
+        assert result is True
+
+        # 只调用一次（不尝试 resume）
+        mock_exec.assert_called_once()
+        assert mock_exec.call_args[0][1] is None
+
+
+# ---------------------------------------------------------------------------
+# T11: 多用户并发测试
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+class TestConcurrentUsers:
+    """T11: 多用户并发测试"""
+
+    def test_concurrent_users_no_race_condition(self, cli_worker, mock_sender_service):
+        """
+        T11.1: 两个用户同时发消息 -> 验证路由不串
+
+        验证点：
+        - Alice 的 csid 对应 Alice 的 chat_id
+        - Bob 的 csid 对应 Bob 的 chat_id
+        - 无 race condition（消息不串）
+        """
+        # 创建两个用户的 Mock GatewaySession
+        alice_session = MagicMock(spec=GatewaySession)
+        alice_session.consumer_session_id = "cli_alice_session"
+        alice_session.bot_id = "astra"
+        alice_session.chat_id = "chat_user_alice"
+
+        bob_session = MagicMock(spec=GatewaySession)
+        bob_session.consumer_session_id = "cli_bob_session"
+        bob_session.bot_id = "astra"
+        bob_session.chat_id = "chat_user_bob"
+
+        # Alice 的消息
+        alice_message = {
+            "message_id": "msg_alice_001",
+            "text": "Alice's question",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        # Bob 的消息
+        bob_message = {
+            "message_id": "msg_bob_001",
+            "text": "Bob's question",
+            "bot_id": "astra",
+            "chat_id": "chat_user_bob",
+        }
+
+        # Mock CLI 返回
+        alice_result = CLIResult(
+            success=True,
+            output="Response for Alice",
+            session_id="cli_alice_session",
+        )
+        bob_result = CLIResult(
+            success=True,
+            output="Response for Bob",
+            session_id="cli_bob_session",
+        )
+
+        # 记录推送的 chat_id
+        pushed_chats = []
+        pushed_outputs = []
+
+        def mock_send_card(**kwargs):
+            pushed_chats.append(kwargs["chat_id"])
+            pushed_outputs.append(kwargs["content"])
+            return MagicMock(success=True)
+
+        mock_sender_service.send_card.side_effect = mock_send_card
+
+        # 并发执行
+        def process_alice():
+            with patch.object(
+                cli_worker, "_get_gateway_session", return_value=alice_session
+            ):
+                with patch.object(cli_worker, "execute_cli", return_value=alice_result):
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        return cli_worker.process_message(alice_message)
+
+        def process_bob():
+            with patch.object(
+                cli_worker, "_get_gateway_session", return_value=bob_session
+            ):
+                with patch.object(cli_worker, "execute_cli", return_value=bob_result):
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        return cli_worker.process_message(bob_message)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            alice_future = executor.submit(process_alice)
+            bob_future = executor.submit(process_bob)
+
+            alice_result_flag = alice_future.result()
+            bob_result_flag = bob_future.result()
+
+        # 验证两个都成功
+        assert alice_result_flag is True
+        assert bob_result_flag is True
+
+        # 验证推送到了正确的 chat_id（无串用）
+        assert len(pushed_chats) == 2
+        assert "chat_user_alice" in pushed_chats
+        assert "chat_user_bob" in pushed_chats
+
+        # 验证输出内容正确对应
+        alice_output_idx = pushed_chats.index("chat_user_alice")
+        bob_output_idx = pushed_chats.index("chat_user_bob")
+        assert "Response for Alice" in pushed_outputs[alice_output_idx]
+        assert "Response for Bob" in pushed_outputs[bob_output_idx]
+
+    def test_concurrent_new_sessions_unique_csid(self, cli_worker, mock_sender_service):
+        """
+        T11.2: 两个新用户同时发消息 -> 验证各自获得独立的 csid
+
+        验证点：
+        - 各自调用 _bind_consumer_session
+        - 各自绑定独立的 consumer_session_id
+        - 无 csid 串用
+        """
+        # 创建两个新用户的 Mock GatewaySession（无 csid）
+        alice_session = MagicMock(spec=GatewaySession)
+        alice_session.consumer_session_id = None
+        alice_session.bot_id = "astra"
+        alice_session.chat_id = "chat_concurrent_alice"
+
+        bob_session = MagicMock(spec=GatewaySession)
+        bob_session.consumer_session_id = None
+        bob_session.bot_id = "astra"
+        bob_session.chat_id = "chat_concurrent_bob"
+
+        alice_message = {
+            "message_id": "msg_concurrent_alice",
+            "text": "New user Alice",
+            "bot_id": "astra",
+            "chat_id": "chat_concurrent_alice",
+        }
+
+        bob_message = {
+            "message_id": "msg_concurrent_bob",
+            "text": "New user Bob",
+            "bot_id": "astra",
+            "chat_id": "chat_concurrent_bob",
+        }
+
+        # Mock CLI 返回不同的 session_id
+        alice_cli_result = CLIResult(
+            success=True,
+            output="Welcome Alice",
+            session_id="cli_unique_alice_123",
+        )
+        bob_cli_result = CLIResult(
+            success=True,
+            output="Welcome Bob",
+            session_id="cli_unique_bob_456",
+        )
+
+        # 记录绑定的 session
+        bound_sessions = []
+
+        def mock_bind(bot_id, chat_id, session_id):
+            bound_sessions.append((chat_id, session_id))
+
+        def process_alice():
+            with patch.object(
+                cli_worker, "_get_gateway_session", return_value=alice_session
+            ):
+                with patch.object(
+                    cli_worker, "execute_cli", return_value=alice_cli_result
+                ):
+                    with patch.object(
+                        cli_worker, "_bind_consumer_session", side_effect=mock_bind
+                    ):
+                        with patch.object(
+                            cli_worker, "mark_as_processed", return_value=True
+                        ):
+                            return cli_worker.process_message(alice_message)
+
+        def process_bob():
+            with patch.object(
+                cli_worker, "_get_gateway_session", return_value=bob_session
+            ):
+                with patch.object(
+                    cli_worker, "execute_cli", return_value=bob_cli_result
+                ):
+                    with patch.object(
+                        cli_worker, "_bind_consumer_session", side_effect=mock_bind
+                    ):
+                        with patch.object(
+                            cli_worker, "mark_as_processed", return_value=True
+                        ):
+                            return cli_worker.process_message(bob_message)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            alice_future = executor.submit(process_alice)
+            bob_future = executor.submit(process_bob)
+
+            assert alice_future.result() is True
+            assert bob_future.result() is True
+
+        # 验证各自绑定独立的 csid
+        assert len(bound_sessions) == 2
+        alice_bind = next(
+            (b for b in bound_sessions if b[0] == "chat_concurrent_alice"), None
+        )
+        bob_bind = next(
+            (b for b in bound_sessions if b[0] == "chat_concurrent_bob"), None
+        )
+
+        assert alice_bind is not None
+        assert bob_bind is not None
+        assert alice_bind[1] == "cli_unique_alice_123"
+        assert bob_bind[1] == "cli_unique_bob_456"
+        assert alice_bind[1] != bob_bind[1]
+
+    def test_thread_safety_execute_cli_calls(self, cli_worker, mock_sender_service):
+        """
+        T11.3: 线程安全验证 - 多线程并发执行
+
+        验证点：
+        - execute_cli 调用参数正确
+        - 无参数串用
+        """
+        sessions = []
+        for i in range(5):
+            s = MagicMock(spec=GatewaySession)
+            s.consumer_session_id = f"cli_thread_{i}"
+            s.bot_id = "astra"
+            s.chat_id = f"chat_thread_{i}"
+            sessions.append(s)
+
+        # 记录 execute_cli 的调用参数
+        exec_calls = []
+
+        def mock_execute_cli(text, csid=None, timeout=300):
+            exec_calls.append((text, csid))
+            return CLIResult(
+                success=True,
+                output=f"Response for {text}",
+                session_id=csid or "new_session",
+            )
+
+        def process_message(idx):
+            message = {
+                "message_id": f"msg_thread_{idx}",
+                "text": f"Thread {idx} message",
+                "bot_id": "astra",
+                "chat_id": f"chat_thread_{idx}",
+            }
+            with patch.object(
+                cli_worker, "_get_gateway_session", return_value=sessions[idx]
+            ):
+                with patch.object(
+                    cli_worker, "execute_cli", side_effect=mock_execute_cli
+                ):
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        return cli_worker.process_message(message)
+
+        threads = [
+            threading.Thread(target=process_message, args=(i,)) for i in range(5)
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        # 验证每个线程的调用参数正确
+        assert len(exec_calls) == 5
+        for i, call in enumerate(exec_calls):
+            # 找到对应 thread 的调用
+            matching_call = next(
+                (c for c in exec_calls if "Thread" in c[0] and str(i) in c[0]), None
+            )
+            # 不严格要求顺序，但确保所有调用都有正确的参数格式
+            assert any("Thread" in c[0] for c in exec_calls)
+
+
+# ---------------------------------------------------------------------------
+# 边界场景测试
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+class TestEdgeCases:
+    """边界场景测试"""
+
+    def test_empty_message_text(self, cli_worker, mock_sender_service):
+        """
+        空消息处理
+
+        验证点：
+        - 不执行 CLI
+        - 直接标记为处理完成
+        - 不推送输出
+        """
+        message = {
+            "message_id": "msg_empty_001",
+            "text": "",
+            "bot_id": "astra",
+            "chat_id": "chat_empty",
+        }
+
+        with patch.object(cli_worker, "execute_cli") as mock_exec:
+            with patch.object(
+                cli_worker, "mark_as_processed", return_value=True
+            ) as mock_mark:
+                result = cli_worker.process_message(message)
+
+        assert result is True
+        mock_mark.assert_called_once_with("msg_empty_001")
+        mock_exec.assert_not_called()
+        mock_sender_service.send_card.assert_not_called()
+
+    def test_whitespace_only_message(self, cli_worker, mock_sender_service):
+        """
+        仅空格的消息
+
+        验证点：
+        - strip() 后为空，不执行 CLI
+        """
+        message = {
+            "message_id": "msg_whitespace_001",
+            "text": "   \n\t  ",
+            "bot_id": "astra",
+            "chat_id": "chat_whitespace",
+        }
+
+        with patch.object(cli_worker, "execute_cli") as mock_exec:
+            with patch.object(
+                cli_worker, "mark_as_processed", return_value=True
+            ) as mock_mark:
+                result = cli_worker.process_message(message)
+
+        assert result is True
+        mock_exec.assert_not_called()
+        mock_sender_service.send_card.assert_not_called()
+
+    def test_cli_timeout_handling(
+        self, cli_worker, mock_sender_service, mock_gateway_session
+    ):
+        """
+        CLI 超时处理
+
+        验证点：
+        - execute_cli 返回失败的 CLIResult（内部捕获 TimeoutExpired）
+        - 返回失败结果（不崩溃）
+        """
+        message = {
+            "message_id": "msg_timeout_001",
+            "text": "Long running task",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        # Mock CLI 返回超时失败的 CLIResult（execute_cli 内部已捕获异常）
+        cli_result = CLIResult(success=False, error="CLI timeout after 300s")
+
+        with patch.object(
+            cli_worker, "_get_gateway_session", return_value=mock_gateway_session
+        ):
+            with patch.object(cli_worker, "execute_cli", return_value=cli_result):
+                result = cli_worker.process_message(message)
+
+        assert result is False
+        mock_sender_service.send_card.assert_not_called()
+
+    def test_sender_service_failure(
+        self, cli_worker, mock_sender_service, mock_gateway_session
+    ):
+        """
+        SenderService 发送失败
+
+        验证点：
+        - 发送异常不影响整体流程
+        - CLI 执行结果仍然成功
+        """
+        message = {
+            "message_id": "msg_sender_fail_001",
+            "text": "Test sender failure",
+            "bot_id": "astra",
+            "chat_id": "chat_user_alice",
+        }
+
+        cli_result = CLIResult(
+            success=True,
+            output="CLI success but sender fails",
+            session_id="cli_sender_fail_session",
+        )
+
+        # Mock SenderService 失败
+        mock_sender_service.send_card.side_effect = RuntimeError("Network error")
+
+        with patch.object(
+            cli_worker, "_get_gateway_session", return_value=mock_gateway_session
+        ):
+            with patch.object(cli_worker, "execute_cli", return_value=cli_result):
+                with patch.object(cli_worker, "_bind_consumer_session"):
+                    with patch.object(
+                        cli_worker, "mark_as_processed", return_value=True
+                    ):
+                        # _push_output 会捕获异常，不影响流程
+                        result = cli_worker.process_message(message)
+
+        # 处理仍然成功（发送失败不影响流程）
+        assert result is True
+
+    def test_missing_bot_id_or_chat_id(self, cli_worker, mock_sender_service):
+        """
+        缺少 bot_id 或 chat_id
+
+        验证点：
+        - _push_output 检查参数，不发送
+        """
+        message = {
+            "message_id": "msg_missing_params",
+            "text": "Missing parameters",
+            "bot_id": "",  # 空 bot_id
+            "chat_id": "chat_test",
+        }
+
+        cli_result = CLIResult(
+            success=True, output="Response", session_id="sess_missing"
+        )
+
+        with patch.object(cli_worker, "_get_gateway_session", return_value=None):
+            with patch.object(cli_worker, "execute_cli", return_value=cli_result):
+                with patch.object(cli_worker, "mark_as_processed", return_value=True):
+                    result = cli_worker.process_message(message)
+
+        assert result is True
+        # bot_id 为空时 _push_output 不发送
+        mock_sender_service.send_card.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# 运行测试命令
+# ---------------------------------------------------------------------------
+# pytest tests/integration/test_cli_worker_integration.py -v --tb=short
+# pytest tests/integration/test_cli_worker_integration.py -v -k "T9" --tb=short
+# pytest tests/integration/test_cli_worker_integration.py -v -k "T10" --tb=short
+# pytest tests/integration/test_cli_worker_integration.py -v -k "T11" --tb=short

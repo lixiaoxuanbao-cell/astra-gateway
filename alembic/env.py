@@ -1,0 +1,73 @@
+"""
+Alembic 环境配置
+
+从 .env 加载 DATABASE_URL，导入项目 Base metadata 支持 autogenerate。
+version_locations 指向 alembic/versions 目录。
+"""
+
+import os
+import sys
+from logging.config import fileConfig
+
+from sqlalchemy import engine_from_config, pool
+from alembic import context
+
+# 添加项目根目录到 sys.path，确保能导入 src 包
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# 加载 .env 环境变量
+from dotenv import load_dotenv
+load_dotenv()
+
+config = context.config
+
+# 从环境变量覆盖 sqlalchemy.url（优先级高于 alembic.ini）
+database_url = os.getenv("DATABASE_URL")
+if database_url:
+    config.set_main_option("sqlalchemy.url", database_url)
+
+# 配置日志
+if config.config_file_name is not None:
+    fileConfig(config.config_file_name)
+
+# 导入所有模型，确保 Base.metadata 包含完整的表定义
+# 注意：必须在 load_dotenv 之后导入，因为 src.core.database 依赖 DATABASE_URL
+import src.models  # noqa: F401
+from src.core.database import Base
+
+target_metadata = Base.metadata
+
+
+def run_migrations_offline():
+    """离线模式：生成 SQL 脚本而不连接数据库"""
+    url = config.get_main_option("sqlalchemy.url")
+    context.configure(
+        url=url,
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online():
+    """在线模式：连接数据库执行迁移"""
+    connectable = engine_from_config(
+        config.get_section(config.config_ini_section, {}),
+        prefix="sqlalchemy.",
+        poolclass=pool.NullPool,
+    )
+    with connectable.connect() as connection:
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()

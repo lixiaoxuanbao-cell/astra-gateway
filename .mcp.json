@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "astra-gateway": {
+      "command": "/bin/bash",
+      "args": ["${HOME}/Astra/astra_gateway/scripts/mcp/start_mcp.sh"]
+    }
+  }
+}

@@ -1,0 +1,121 @@
+[build-system]
+requires = ["setuptools>=45", "wheel", "setuptools_scm[toml]>=6.2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "astra-gateway"
+version = "3.3.2"
+description = "Astra Gateway implementation with Agentic Threading and Bot Isolation"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [
+    {name = "Astra Gateway Team", email = "team@astra-gateway.com"}
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+]
+dependencies = [
+    "alembic>=1.11.0",
+    "bcrypt>=4.0.0",
+    "cryptography>=41.0.0",
+    "fastapi>=0.100.0",
+    "httpx>=0.24.0",
+    "lark-oapi>=1.0.0",
+    "mcp>=0.9.0",
+    "nest-asyncio>=1.5.0",
+    "Pillow>=10.4.0",
+    "pydantic>=2.0.0",
+    "pyjwt>=2.8.0",
+    "python-dotenv>=1.0.0",
+    "sqlalchemy>=2.0.0,<2.1",
+    "structlog>=24.1.0",
+    "uvicorn>=0.23.0",
+]
+
+[project.optional-dependencies]
+macos-rpa = [
+    "pyobjc-framework-ApplicationServices>=12.2.0",
+    "pyobjc-framework-Cocoa>=12.2.0",
+    "pyobjc-framework-Quartz>=12.2.0",
+]
+redis = [
+    "redis>=5.0.0",
+]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "black>=23.7.0",
+    "isort>=5.12.0",
+    "mypy>=1.5.0,<2",
+    "flake8>=6.0.0",
+    "pre-commit>=3.3.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/your-org/astra-gateway"
+Documentation = "https://astra-gateway.readthedocs.io"
+Repository = "https://github.com/your-org/astra-gateway"
+
+[project.scripts]
+# 主网关服务
+astra-gateway = "src.main:main"
+
+# MCP 服务器
+astra-gateway-mcp = "src.mcp.__main__:main"
+
+# 客户端 CLI
+astra-mcp-client = "src.mcp.client_cli:cli"
+
+[tool.setuptools_scm]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["*.pyi", "py.typed"]
+
+[tool.black]
+line-length = 88
+target-version = ['py39']
+include = '\.pyi?$'
+
+[tool.isort]
+profile = "black"
+line_length = 88
+multi_line_output = 3
+include_trailing_comma = true
+force_grid_wrap = 0
+use_parentheses = true
+ensure_newline_before_comments = true
+
+[tool.mypy]
+# Match the CI interpreter and the syntax of installed dependency stubs.
+python_version = "3.11"
+plugins = ["sqlalchemy.ext.mypy.plugin"]
+# 存量代码类型债约 430 项（arg-type/assignment/Optional 为主），逐步清偿后恢复 strict
+ignore_missing_imports = true
+warn_return_any = true
+warn_unused_configs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short --strict-markers"
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests",
+    "e2e: End-to-end tests",
+    "asyncio: Async tests",
+]

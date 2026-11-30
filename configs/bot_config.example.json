@@ -1,0 +1,21 @@
+{
+  "bots": {
+    "astra": {
+      "env_suffix": "",
+      "projects": [
+        "claude_code"
+      ],
+      "chat_id": ""
+    },
+    "ops": {
+      "env_suffix": "OPS",
+      "projects": [
+        "default",
+        "core"
+      ],
+      "chat_id": ""
+    }
+  },
+  "default_bot": "astra",
+  "auto_save_chat_id": true
+}

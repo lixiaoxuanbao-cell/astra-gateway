@@ -1,0 +1,131 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+
+# IDE
+.pydevproject
+.project
+.metadata
+.c9/
+*.swp
+*.swo
+*~.nfs*
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment variables
+.env
+configs/.env
+
+# Logs
+*.log
+logs/
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+.cache
+
+# Distribution
+dist/
+build/
+*.egg-info/
+
+# MyPy
+.mypy_cache/
+
+# Alembic migration versions are source code and must be tracked.
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Redis dumps
+dump.rdb
+
+# Attachments (binary files)
+data/attachments/
+
+# PID files
+*.pid
+
+# Lock files (runtime state)
+data/*.lock
+data/*.pid
+
+# Runtime state
+data/pids/
+data/state.json
+data/active_turns.json
+data/thread_conversation_map.json
+
+# Temporary plans (AI-generated, root directory only)
+/plans/
+
+# Backup files
+*.backup
+*.bak
+*.tmp
+
+# Data backups
+data/backup*/
+
+# Deprecated scripts
+scripts/.deprecated/
+
+# Claude
+.claude/
+# CI local env
+.venv-ci/
+data/md_doc_map.json
+data/test_doc_mirror.md
+data/current_mode.txt
+data/active_conversation.txt
+data/bot_conversation_map.json
+data/media_assets/
+configs/bot_config.json
+data/conversation_aliases.json

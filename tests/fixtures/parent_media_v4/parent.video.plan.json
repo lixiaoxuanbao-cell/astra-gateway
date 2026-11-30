@@ -1,0 +1,272 @@
+{
+  "title": "一只手，两个位置",
+  "learningGoal": "通过连续观察，发现身体或手挡住光，位置或姿势改变时挡光的地方也会变。",
+  "coReading": {
+    "closing": "手的位置或样子变了，挡光的地方也会变。",
+    "prompt": "举起一只手，影子哪里变了？",
+    "adultGuidance": "成年人固定普通手电筒照空白墙，孩子慢慢移动手或张开手指；只改一项，留时间看结果。",
+    "conditions": "不照眼睛，不用激光，无需黑暗房间；室外看地面身体影子，光照短时基本不变，只看地面。"
+  },
+  "visualStyle": "柔和手绘风，正常人体比例；自然灰色影子，没有五官、衣服颜色或独立动作。",
+  "characters": [
+    {
+      "id": "duoduo",
+      "description": "朵朵，黑色短发、黄色短袖、蓝色短裤、白鞋，正常人体比例。"
+    },
+    {
+      "id": "mother",
+      "description": "妈妈，黑色齐肩发、绿色上衣、深色长裤，正常人体比例。"
+    }
+  ],
+  "continuityNotes": "同一朵朵与妈妈的外形、服装。室内浅色墙、无图案地板；成年人使用一支稳定、普通低亮度手电筒，不照眼睛。主观察采用侧面中近景，灯位于画面左侧，朵朵手在中间，墙在右侧；墙上清楚手影在手的背光方向。灯与墙全过程固定，只有手移动/改变姿势；灯不在画面中左右换位。室内其他光调到仍能看清人物、且不会造成另一条明显手影的水平。下方字幕区与墙上手影隔开。音乐不必有；保留轻微室内环境声，不以夸张弹跳音制造“影子自己走”。",
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "durationMs": 12000,
+      "visualPrompt": "V1，0–12；0–2妈妈将已开启的灯稳定在左侧；2–4朵朵把手伸入光路，墙上出现对应手影；4–12停住手与灯，让观众同时辨认灯、手、墙。；11–12静看，无语音字幕；切到同轴更近的观察画面，不换光向。",
+      "characterIds": ["duoduo", "mother"],
+      "narrationSegments": [
+        {
+          "startMs": 2000,
+          "endMs": 5000,
+          "text": "我的手放在这里，",
+          "speakerId": "duoduo"
+        },
+        {
+          "startMs": 5000,
+          "endMs": 9000,
+          "text": "墙上怎么也有一只手？",
+          "speakerId": "duoduo"
+        },
+        {
+          "startMs": 9000,
+          "endMs": 11000,
+          "text": "我们来看看。",
+          "speakerId": "mother"
+        }
+      ],
+      "captions": [
+        {
+          "startMs": 2000,
+          "endMs": 5000,
+          "text": "我的手放在这里，"
+        },
+        {
+          "startMs": 5000,
+          "endMs": 9000,
+          "text": "墙上怎么也有一只手？"
+        },
+        {
+          "startMs": 9000,
+          "endMs": 11000,
+          "text": "我们来看看。"
+        }
+      ]
+    },
+    {
+      "sceneNumber": 2,
+      "durationMs": 18000,
+      "visualPrompt": "V2，12–30；12–22手暂不动；22–25朵朵把手向上移动约一个手掌距离，墙上手影同步向上；25–30保持新的高度。墙边小贴纸作为固定位置参照，不画移动轨迹实体线。；22–30完整安静观察，无语音字幕；保留真实同步移动，不能以切前切后替代。",
+      "characterIds": ["duoduo", "mother"],
+      "narrationSegments": [
+        {
+          "startMs": 12000,
+          "endMs": 15000,
+          "text": "灯先不动。",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 15000,
+          "endMs": 19000,
+          "text": "把你的手慢慢往上移。",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 19000,
+          "endMs": 22000,
+          "text": "影子会去哪儿呢？",
+          "speakerId": "mother"
+        }
+      ],
+      "captions": [
+        {
+          "startMs": 12000,
+          "endMs": 15000,
+          "text": "灯先不动。"
+        },
+        {
+          "startMs": 15000,
+          "endMs": 19000,
+          "text": "把你的手慢慢往上移。"
+        },
+        {
+          "startMs": 19000,
+          "endMs": 22000,
+          "text": "影子会去哪儿呢？"
+        }
+      ]
+    },
+    {
+      "sceneNumber": 3,
+      "durationMs": 20000,
+      "visualPrompt": "V3，30–50；30–36同一构图静看新位置；36–43出现短暂二维说明叠层：浅金光路向右，碰到手的路径止于手，旁边路径达墙，手后墙面较暗；43–50叠层消退回自然画面。叠层旁小字“示意”仅36–43，另置于字幕区外。；33–34、42–43、49–50停顿；说明图不是可见光绳，不改变手、灯、墙状态。",
+      "characterIds": ["duoduo", "mother"],
+      "narrationSegments": [
+        {
+          "startMs": 30000,
+          "endMs": 33000,
+          "text": "它也往上去了！",
+          "speakerId": "duoduo"
+        },
+        {
+          "startMs": 34000,
+          "endMs": 38000,
+          "text": "手挡住了一些光，",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 38000,
+          "endMs": 42000,
+          "text": "墙上这一块就暗一些。",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 43000,
+          "endMs": 46000,
+          "text": "手的位置变了，",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 46000,
+          "endMs": 49000,
+          "text": "挡光的地方也变了。",
+          "speakerId": "mother"
+        }
+      ],
+      "captions": [
+        {
+          "startMs": 30000,
+          "endMs": 33000,
+          "text": "它也往上去了！"
+        },
+        {
+          "startMs": 34000,
+          "endMs": 38000,
+          "text": "手挡住了一些光，"
+        },
+        {
+          "startMs": 38000,
+          "endMs": 42000,
+          "text": "墙上这一块就暗一些。"
+        },
+        {
+          "startMs": 43000,
+          "endMs": 46000,
+          "text": "手的位置变了，"
+        },
+        {
+          "startMs": 46000,
+          "endMs": 49000,
+          "text": "挡光的地方也变了。"
+        }
+      ]
+    },
+    {
+      "sceneNumber": 4,
+      "durationMs": 15000,
+      "visualPrompt": "V4，50–65；50–56朵朵准备，手保持高处；56–60慢慢张开原先并拢的手指，墙上对应手指轮廓展开；60–65保持张开。；56–60安静观察，无语音字幕；64–65停顿；固定手整体位置，仅变手势。",
+      "characterIds": ["duoduo", "mother"],
+      "narrationSegments": [
+        {
+          "startMs": 50000,
+          "endMs": 54000,
+          "text": "再慢慢张开手指，",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 54000,
+          "endMs": 56000,
+          "text": "看看哪里变了。",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 60000,
+          "endMs": 64000,
+          "text": "影子的手指也张开了！",
+          "speakerId": "duoduo"
+        }
+      ],
+      "captions": [
+        {
+          "startMs": 50000,
+          "endMs": 54000,
+          "text": "再慢慢张开手指，"
+        },
+        {
+          "startMs": 54000,
+          "endMs": 56000,
+          "text": "看看哪里变了。"
+        },
+        {
+          "startMs": 60000,
+          "endMs": 64000,
+          "text": "影子的手指也张开了！"
+        }
+      ]
+    },
+    {
+      "sceneNumber": 5,
+      "durationMs": 15000,
+      "visualPrompt": "V5，65–80；65–77回到侧面中景，人物与灯墙关系不变；77–80朵朵微笑指向手影，妈妈维持灯，结尾定住有真实手影的观察场景。；72–73、79–80安静收束，无语音字幕；不加新的解释或悬念，80秒结束。",
+      "characterIds": ["duoduo", "mother"],
+      "narrationSegments": [
+        {
+          "startMs": 65000,
+          "endMs": 68000,
+          "text": "你动的时候，",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 68000,
+          "endMs": 72000,
+          "text": "挡住光的地方也会变。",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 73000,
+          "endMs": 76000,
+          "text": "和大人一起试试：",
+          "speakerId": "mother"
+        },
+        {
+          "startMs": 76000,
+          "endMs": 79000,
+          "text": "影子哪儿变了？",
+          "speakerId": "mother"
+        }
+      ],
+      "captions": [
+        {
+          "startMs": 65000,
+          "endMs": 68000,
+          "text": "你动的时候，"
+        },
+        {
+          "startMs": 68000,
+          "endMs": 72000,
+          "text": "挡住光的地方也会变。"
+        },
+        {
+          "startMs": 73000,
+          "endMs": 76000,
+          "text": "和大人一起试试："
+        },
+        {
+          "startMs": 76000,
+          "endMs": 79000,
+          "text": "影子哪儿变了？"
+        }
+      ]
+    }
+  ]
+}
