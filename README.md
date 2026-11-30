@@ -9,6 +9,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/Antigravity-Native%20LS%20RPC%20%2B%20Daemon-4285F4?style=flat-square" alt="Antigravity Native">
   <img src="https://img.shields.io/badge/FastAPI-Async%20Gateway-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/PostgreSQL%20%2B%20Redis-Persistence-336791?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL + Redis">
   <img src="https://img.shields.io/badge/MCP-46%20Native%20Tools-6B4FBB?style=flat-square" alt="MCP 46 Tools">
@@ -16,7 +17,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-NC--Copyleft%20v1.0%20(%E9%9D%9E%E5%95%86%E7%94%A8%E5%BC%BA%E4%BC%A0%E6%9F%93)-D93F0B?style=flat-square" alt="NC-Copyleft v1.0"></a>
 </p>
 
-[核心能力](#-核心产品能力) · [系统架构](#️-系统架构) · [5 分钟快速上手](#-5-分钟快速上手) · [MCP 工具矩阵](#-原生-46-工具-mcp-矩阵) · [文档导航](#-文档导航) · [开源协议](#-协议与商业授权)
+[Antigravity 深度集成](#-antigravity-原生深度集成旗舰特性) · [核心能力](#-核心产品能力) · [系统架构](#️-系统架构) · [5 分钟快速上手](#-5-分钟快速上手) · [MCP 工具矩阵](#-原生-46-工具-mcp-矩阵) · [文档导航](#-文档导航) · [开源协议](#-协议与商业授权)
 
 </div>
 
@@ -40,6 +41,56 @@
 
 ---
 
+## 🌌 Antigravity 原生深度集成（旗舰特性）
+
+不同于普通"模拟键盘粘贴"的脆弱外挂，Astra Gateway 针对 **Antigravity IDE** 打造了全栈原生对接引擎——从 Language Server 动态探测、项目工作区会话创建、五级飞书话题路由，到旁路流监听与弹窗自愈，实现真正的 **24/7 无人值守多项目并发**：
+
+### 1. Language Server 零配置动态发现（`scripts/antigravity_ls_discovery.py`）
+- Antigravity IDE 每次重启都会随机变更 `language_server` 的 gRPC 监听端口与 `--csrf_token`。
+- 网关内置零配置探测链路（`ps` 提取 token → `lsof` 枚举端口 → `agentapi get-conversation-metadata` 只读探活），每次投递前秒级自动锁定真实端口，**IDE 重启永不断联、告别手工填端口**。
+
+### 2. 原生 Language Server RPC 会话与工作区管理（`src/services/antigravity_session_service.py`）
+- 直连 Language Server RPC（`ListProjects` / `ReadProject` / `StartCascade` / `UpdateConversationAnnotations` / `GetAllCascadeTrajectories`）并融合本地 SQLite `conversation_summaries`，按 `projectEnvConfig` 精确创建**归属指定项目工作区**的新会话（规避裸调 `agentapi new-conversation` 无法绑定项目的问题）。
+- 支持**一键接管旧会话（Takeover）**（平滑迁移别名、Bot 映射、活跃兜底与历史 Thread），并用文件锁原子写入 `conversation_aliases.json` / `bot_conversation_map.json` / `thread_conversation_map.json`。
+
+### 3. 第三代 Daemon 精准唤醒 + 旁路流式监听（`antigravity_daemon.py` + `transcript_stream_tailer.py`）
+- **原生投递不卡终端**：通过官方 `~/.gemini/antigravity/bin/agentapi send-message` 跨工作区、多会话并发精准唤醒目标会话。
+- **Agent 零侵入旁路回推**：`Transcript Stream Tailer` 实时监听会话 `transcript.jsonl`（捕获 `PLANNER_RESPONSE` 与 `ERROR_MESSAGE`），Agent 只需正常输出，守护进程自动封装成飞书交互卡片推回原 Thread。
+- **孤儿回复补偿 + 断流自愈**：哪怕你在本机 IDE 直接新开会话干活，**全局 Brain 孤儿回复补偿器**也能反查路由自动同步到飞书；遇到 `The stream was interrupted` 等瞬断错误自动发送自愈唤醒继续执行。
+
+### 4. IDE 状态自愈与自动授权引擎（`src/processors/antigravity/auto_healer.py`）
+- Daemon 后台定期扫描 macOS Accessibility (AX) 树，自动化解 3 大无人值守阻塞卡点：
+  - **MCP 权限弹框自动放行**：识别 `Allow using this MCP tool?` 并自动确认放行；
+  - **模型/网络异常自动重试**：自动点击 `Retry` / `Try again` / `Reconnect` / `Resume`；
+  - **流水线确认自动推进**：自动点击 `Proceed` / `Approve` / `Confirm`，防止长任务半夜卡在确认弹窗前。
+
+### 5. 五级飞书 Thread 智能路由 + 群内快捷指令 + 内置 Skill
+每条入站消息按确定性五级优先级精确投递，同群多话题并发开发各跑各的工作区，绝不串线：
+
+```text
+P0 工单专属路由  ──▶  P1 Thread 显式绑定  ──▶  P2 DB 话题血缘  ──▶  P3 Bot 默认映射  ──▶  P4 活跃会话兜底
+```
+
+- **飞书聊天内原生控制**：在任意飞书话题发送 `/bind <别名或UUID>`、`/unbind`、`/status`，Daemon 自动拦截处理并返回回执卡片。
+- **开箱即用 Agent Skill + 7 个专属 MCP 工具**：内置 [antigravity-session-routing Skill](.agents/skills/antigravity-session-routing/SKILL.md) 与 `antigravity_*` 工具集，Agent 可在对话中自主列项目、建会话、绑 Thread 与模拟路由。
+
+### 6. 附赠：macOS 原生 Gemini.app 无损自愈守护（`scripts/gemini_daemon.py`）
+- 独立后台监听 `Gemini.app` 诊断日志流，精准捕获代理重置/网络瞬断引发的 `iRPC Error 14` 与流式转圈死锁；
+- 事务级清理 CoreData 坏块并通过 `googlegemini://conversation/<uuid>` DeepLink 无损拉齐云端上下文，同步向飞书推送自愈通知卡片。
+
+```bash
+# 1. 拉起第三代 Antigravity Daemon（含自动发现 + 旁路流回推 + IDE 自愈）
+python3 scripts/switch_mode.py /daemon
+
+# 2. 命令行管理 Antigravity 项目会话与飞书 Thread 路由（与 MCP 工具同源）
+python3 scripts/session_manager.py list-projects --json
+python3 scripts/session_manager.py create-conversation --project my-repo --alias dev --set-active --json
+python3 scripts/session_manager.py bind-thread --thread-id om_xxx --target dev --bot-id ops --json
+python3 scripts/session_manager.py status --json
+```
+
+---
+
 ## 🚀 核心产品能力
 
 ### 1. 零公网穿透 · 多 Bot 飞书长连接
@@ -47,30 +98,15 @@
 - 原生支持**多机器人实例隔离**（数据库优先 + `configs/bot_config.json` 兜底），每个机器人可绑定独立项目、默认会话与权限边界。
 - 支持**多模态消息接收**（文本、图片、文件、音频），自动下载附件并内置 **10 秒防抖消息合并**，防止连续发多条消息打断 Agent 思考。
 
-### 2. 第三代 Daemon 旁路守护 · 彻底解放终端
-- **原生精确唤醒（Antigravity Daemon）**：后台常驻监听队列，通过 `agentapi send-message` 精准投递到目标 Antigravity 会话，完全释放当前终端。
-- **流式旁路回推（Transcript Stream Tailer）**：实时监听本地会话日志流，自动将 AI 最终回复封装为格式化的飞书交互卡片回传至原 Thread；内置连接中断检测与**自愈重试机制**。
-- **Claude Code Hooks 实时监听**：通过 `PostToolUse` Hook 自动拉起 `transcript_watcher.py`，回复即达、不丢消息。
-
-### 3. 五级飞书 Thread 智能路由 · 多项目并发不串线
-每条飞书入站消息按确定性五级优先级精确投递：
-
-```text
-P0 工单专属路由  ──▶  P1 Thread 显式绑定  ──▶  P2 DB 话题血缘  ──▶  P3 Bot 默认映射  ──▶  P4 活跃会话兜底
-```
-
-- **飞书聊天内原生控制指令**：直接在任意飞书话题发送 `/bind <别名或UUID>`、`/unbind`、`/status`，Daemon 自动拦截处理并返回回执卡片。
-- **项目别名与会话接管**：支持动态创建项目绑定会话、平滑接管历史会话并按需迁移 Thread 绑定。
-
-### 4. Claude Code 双模执行引擎（Headless CLI + macOS RPA）
+### 2. Claude Code 双模执行引擎（Headless CLI + macOS RPA）
 - **Headless CLI 模式（推荐高并发）**：直接调用 `claude -p` 异步 Worker 执行，支持同 Chat 串行排队、跨 Chat 并行执行。
-- **macOS RPA 模式**：通过 AppleScript + Accessibility API 直接定位并注入本地 IDE 窗口，内置自动窗口定位与异常自愈。
+- **macOS RPA 模式**：通过 AppleScript + Accessibility API 直接定位并注入本地终端窗口，搭配 `PostToolUse` Hook（`transcript_watcher.py`）实时捕获回复。
 - 一条命令 `scripts/switch_consumer_mode.sh {cli|rpa|status}` 无缝切换消费模式。
 
-### 5. 原生 46 工具 MCP Server · 打通飞书全生态
-只需在 Claude Code / Antigravity / Claude Desktop 中挂载本仓库的 stdio MCP Server，AI Agent 即刻获得完整的飞书操控与会话路由能力（见下方[完整工具矩阵](#-原生-46-工具-mcp-矩阵)）。
+### 3. 原生 46 工具 MCP Server · 打通飞书全生态
+只需在 Antigravity / Claude Code / Claude Desktop 中挂载本仓库的 stdio MCP Server，AI Agent 即刻获得完整的飞书操控与会话路由能力（见下方[完整工具矩阵](#-原生-46-工具-mcp-矩阵)）。
 
-### 6. 企业级安全与异步工单底座
+### 4. 企业级安全与异步工单底座
 - **安全与隔离**：Fernet 对称加密存储 Bot 凭证、bcrypt 哈希存储 Consumer Secret、JWT + Admin Token 鉴权、敏感信息日志脱敏与防时序攻击校验。
 - **Chat Bridge & 媒体异步工单引擎**：提供 OpenAI 兼容 `/v1/chat/completions` 与 `/sync` 桥接端点，支持 `X-Idempotency-Key` 幂等绑定、RFC 8785 规范化摘要校验与不可逆终态状态机，以及本地工单 CLI（`agent/media_worker/media_cli.py`）。
 
@@ -219,6 +255,8 @@ astra-gateway/
 | [API_REFERENCE.md](API_REFERENCE.md) | REST API 接口规范与鉴权说明 |
 | [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) | 生产与容器化部署指南 |
 | [docs/ops/bot_registration_guide.md](docs/ops/bot_registration_guide.md) | 飞书机器人注册与长连接配置全流程 |
+| [docs/ops/antigravity_onboarding_guide_20260717.md](docs/ops/antigravity_onboarding_guide_20260717.md) | Antigravity 接入 Astra Gateway 操作指引 |
+| [.agents/skills/antigravity-session-routing/SKILL.md](.agents/skills/antigravity-session-routing/SKILL.md) | Antigravity 会话创建与五级 Thread 路由 Skill |
 | [docs/ops/service_management.md](docs/ops/service_management.md) | 后台服务启停、健康检查与排障手册 |
 | [docs/INDEX.md](docs/INDEX.md) | 完整设计文档、测试报告与架构文档索引 |
 
